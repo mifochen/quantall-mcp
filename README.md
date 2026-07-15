@@ -1,4 +1,4 @@
-\# QuantAll（全A解析）MCP 技能
+\# QuantAll-mcp 技能
 
 
 
@@ -6,7 +6,7 @@
 
 
 
-QuantAll 是一个通过 MCP（Model Context Protocol）协议提供服务的\*\*本地 A 股全市场向量化计算引擎\*\*。它基于 DuckDB，支持 5000+ 股票的因子计算、策略回测、因子 IC 分析及 GPU 多维可视化，完全免费且独立运行（不依赖外部 API）。
+QuantAll (全A解析)是一个通过 MCP（Model Context Protocol）协议提供服务的\*\*本地 股市全市场向量化计算引擎\*\*。它基于 DuckDB，支持 5000+ 股票的因子计算、策略回测、因子 IC 分析及 GPU 多维可视化，完全免费且独立运行（不依赖外部 API）。
 
 
 

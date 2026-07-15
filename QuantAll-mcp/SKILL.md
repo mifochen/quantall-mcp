@@ -13,6 +13,7 @@ description: >
   更新：技能版本变更时→venv内pip install --upgrade quantall(清华源)→重启服务→⚠️重连MCP。
   常见坑：Git Bash用C:/、safe-delete冲突重建venv、import大小写QuantAll非quantall。
 agent_created: true
+license: MIT 
 ---
 
 # QuantAll（全A解析）MCP 技能

@@ -1,12 +1,15 @@
 ---
-name: QuantAll-mcp
+name: quantall-mcp
 description: >
-  QuantAll（全A解析）MCP —— 股市全市场向量化并行计算引擎，
-  支持5000+股票因子计算、策略回测、因子IC分析及GPU多维可视化。13个工具。
-  触发：回测/因子分析/选股/策略/IC分析等量化场景，或用户表述股市想法时AI主动计算验证。
-  安装：SkillHub→venv→pip install quantall(清华源)→mcp.json→启动→⚠️重连MCP。
-  更新：版本变更→pip install --upgrade quantall(清华源)→重启→⚠️重连MCP。
-  常见坑：Git Bash用C:/、safe-delete冲突重建venv、import大小写QuantAll。
+  QuantAll（全A解析）MCP —— 股市全市场向量化计算引擎，为 AI 提供本地 Python 计算环境。
+  AI 编写向量化代码片段，数秒内完成 5000+ 股票的因子计算、策略回测、IC 分析和 GPU 可视化。
+  让 AI 从"信息查询者"升级为"数据计算者"——用代码算出客观结果，而非搬运网络观点。
+  触发：用户明确提到"回测""因子分析""IC分析""选股策略""QuantAll""全A解析"等量化关键词时。
+  不主动在普通股市聊天中触发，仅在用户有明确量化分析需求时使用。
+  能力声明：本技能需在用户电脑上创建 Python 虚拟环境（300MB+）、安装 quantall 库、
+  修改 MCP 配置、启动本地 HTTP 服务（localhost:8686）、创建配置文件和启动脚本。
+  所有涉及用户电脑的操作，AI 必须事先告知用户并获得同意。
+  UpdateStock 为可选辅助 MCP（数据库管理，需 tushare API），非 QuantAll 必需。
 agent_created: true
 license: MIT
 ---
@@ -15,41 +18,60 @@ license: MIT
 
 ---
 
-## 📦 安装与升级
+## 这是什么
 
-### 快速安装（首次安装，AI 必读）
+QuantAll 是一台运行在用户本地电脑上的**全市场向量化计算引擎**。它把 A 股 5000+ 只股票、150+ 维度的数据组织为统一矩阵，AI 只需编写简短的 Python 向量化代码片段，就能在数秒内完成全市场运算——因子计算、策略回测、IC 分析、多维可视化。
+
+**对 AI 的意义**：不再只是"查询信息然后转述"，而是能**用代码算出客观结果**。用户问"小盘股是不是比大盘股表现好"，AI 不需要去搜索别人的观点，而是直接用全市场数据算出 IC 指标、回测收益，给出有数据支撑的结论。这是从"数据搬运工"到"数据分析师"的根本转变。
+
+> **工具详细用法**（参数、触发场景、代码模板、核心函数）在 `scripts/data/ai_prompts.toml` 中，MCP 连接后 AI 自动获取。SKILL.md 只讲顶层定位、安装、启动、更新和 AI 行为规范。实战案例参见 `references/quantall_playbook.md`。
+
+---
+
+## 架构
+
+| 组件 | 类型 | 定位 | 依赖 |
+|------|------|------|------|
+| **QuantAll**（全A解析） | HTTP MCP (localhost:8686) | 计算引擎：因子计算/回测/IC分析/可视化 | 本地 DuckDB 数据库 |
+| **UpdateStock** | stdio MCP（可选） | 数据库管理：创建/更新/查询行情 | tushare API key |
+
+两者共用同一个 DuckDB 数据库，路径通过 `scripts/DB_setting.json` 管理。**QuantAll 独立可运行，UpdateStock 不是必需依赖**——有自己的数据库或仅用内置测试库即可。
+
+---
+
+## 📦 安装（首次安装，AI 必读）
+
+> ⚠️ **AI 行为规范**：安装前必须告知用户以下操作内容并获得同意：
+> - 在 `scripts/` 下创建 Python 虚拟环境（约 45 个依赖包，300MB+ 磁盘空间）
+> - 从清华 PyPI 镜像源下载安装 quantall 库
+> - 修改 `~/.workbuddy/mcp.json` 添加 MCP 服务配置
+> - 后续启动时会运行本地 HTTP 服务（localhost:8686）并可能弹出用户协议窗口
 
 ```
 □ 1. 创建 venv：
-   C:/Users/<用户>/.workbuddy/binaries/python/versions/3.13.12/python.exe -m venv <skill-dir>/scripts/.venv
-□ 2. pip 安装（务必用清华源，45个包300MB+）：
-   .venv/Scripts/python.exe -m pip install quantall -i https://pypi.tuna.tsinghua.edu.cn/simple
-□ 3. 验证：.venv/Scripts/python.exe -c "from QuantAll import Start_main; print('OK')"
-□ 4. 配置 ~/.workbuddy/mcp.json（见下方）
-□ 5. 启动：.venv/Scripts/python.exe Start_QuantAll.py，检查 8686 端口
-□ 6. ⚠️ 提醒用户：重连 MCP 连接器（或重启 WorkBuddy）
+   <Python路径> -m venv <skill-dir>/scripts/.venv
+   推荐：C:/Users/<用户>/.workbuddy/binaries/python/versions/3.13.12/python.exe
+
+□ 2. pip 安装（务必用清华源，否则 PySide6 等大包下载超时）：
+   <skill-dir>/scripts/.venv/Scripts/python.exe -m pip install quantall -i https://pypi.tuna.tsinghua.edu.cn/simple
+
+□ 3. 验证安装：
+   <skill-dir>/scripts/.venv/Scripts/python.exe -c "from QuantAll import Start_main; print('OK')"
+
+□ 4. 配置 MCP（修改 ~/.workbuddy/mcp.json）：
+   见下方 MCP 配置
+
+□ 5. 启动服务：
+   <skill-dir>/scripts/.venv/Scripts/python.exe <skill-dir>/scripts/Start_QuantAll.py
+   检查 8686 端口是否监听
+
+□ 6. ⚠️ 提醒用户重连 MCP 连接器（或重启 WorkBuddy）
 ```
 
-> ⚠️ **Git Bash 路径**：传参给 Python 必须用 `C:/` 前缀（非 `/c/`），否则双重转义导致找不到文件。
-> ⚠️ **safe-delete 冲突**：WorkBuddy Python 运行时可能拦截 pip 文件覆盖，报 `SAFE_DELETE_FAIL_CLOSED`。解决：重建 venv（`rm -rf .venv && python -m venv .venv`）后重试，或用 `dangerouslyDisableSandbox: true`。
-> ⚠️ **大小写**：`import QuantAll`（大写 Q、A），`import quantall` 会失败。
-> ⚠️ **MCP 重连**：QuantAll 是 HTTP MCP，WorkBuddy 不会自动发现，必须手动信任或重启 WorkBuddy。
-> ⚠️ **用户协议**：首次启动弹协议窗口，点击确认即"激活"（永久同意），功能无差异。
-
-### 技能更新/升级（版本变更时，AI 必读）
-
-> **核心规则**：技能包文件更新后，Python 库 `quantall` 也必须同步升级，否则新接口在旧库上会报错。
-
-```
-□ 1. 升级：.venv/Scripts/python.exe -m pip install --upgrade quantall -i https://pypi.tuna.tsinghua.edu.cn/simple
-□ 2. 验证：.venv/Scripts/python.exe -c "import QuantAll; print(QuantAll.__version__)" 确认 >= requirements.txt 要求
-□ 3. 重启 QuantAll 服务（先关旧进程再启动）
-□ 4. ⚠️ 提醒用户重连 MCP
-```
-
-> safe-delete 冲突时：先 `pip uninstall quantall`，再 `pip install quantall`。
-> 不确定是否需要升级时直接执行——`pip install --upgrade` 是幂等的。
-> 版本检测：对比 `_meta.json` 的 version 与已安装库 `QuantAll.__version__`。
+**常见坑**：
+- **Git Bash 路径**：传参给 Python 必须用 `C:/` 前缀（非 `/c/`），否则双重转义找不到文件
+- **safe-delete 冲突**：WorkBuddy Python 运行时可能拦截 pip 文件覆盖，报 `SAFE_DELETE_FAIL_CLOSED`。解决：重建 venv（`rm -rf .venv && python -m venv .venv`）后重试，或用 `dangerouslyDisableSandbox: true`
+- **import 大小写**：`from QuantAll import ...`（大写 Q、A），`import quantall` 会失败
 
 ### MCP 配置
 
@@ -60,300 +82,137 @@ license: MIT
     "UpdateStock": {
       "command": "<skill-dir>/scripts/.venv/Scripts/python.exe",
       "args": ["<skill-dir>/scripts/UpdateStock_skill.py"],
-      "disabled": false, "disabledTools": []
+      "disabled": false
     }
   }
 }
 ```
 
-> UpdateStock 可选——QuantAll 独立运行，无需 UpdateStock。
+> UpdateStock 可选——不配置也能用 QuantAll。仅需要计算引擎时只配「全A解析」。
 
-### 桌面快捷方式（可选，AI 主动询问）
+### 数据库
 
-创建 `scripts/run.bat`（技能包不携带，需自行创建）：
+QuantAll 首次启动自动创建 `scripts/DB_setting.json`，默认连接 pip 包内置的 Test.duckdb（仅沪深300近两年基础行情，**仅供测试，pip 更新会覆盖**）。
 
-```bat
-@echo off
-cd /d "%~dp0"
-start "" .venv\Scripts\pythonw.exe Start_QuantAll.py %*
-```
-
-> `start ""` 空标题必须（路径含引号时）；`pythonw.exe` 无控制台窗口。再用 pywin32 创建桌面 `.lnk`。
-
----
-
-## 架构概述
-
-- **QuantAll**（HTTP MCP，8686 端口）：独立的本地计算引擎，因子计算/回测/IC分析/可视化。**完全免费**。
-- **UpdateStock**（stdio MCP，可选）：数据库管理，需 tushare API key。
-- 两者共用同一个 DuckDB 数据库，路径通过 `scripts/DB_setting.json` 管理。
-- **核心定位**：QuantAll 只需本地数据库即可工作，UpdateStock 不是必需依赖。
-
-### 数据库方案
+正式使用需切换到自己的数据库（修改 `db_path`）：
 
 | 方案 | 说明 |
 |------|------|
-| A. 内置 Test.duckdb | pip 包自带，仅沪深300近两年基础行情，仅供测试。**pip 更新会覆盖**。 |
-| B. UpdateStock 创建 | 需 tushare：完整版(2000+积分)全市场全表 / 精简版(200积分免费)仅 OHLCV |
-| C. 自有数据库 | 修改 `DB_setting.json` 的 `db_path` 直连，可调整 `data/db_translate.json` 字段翻译 |
+| A. 内置 Test.duckdb | pip 包自带，仅沪深300近两年基础行情，仅供测试 |
+| B. UpdateStock 创建 | 需 tushare：2000+ 积分全市场 / 200 积分免费精简版 |
+| C. 自有数据库 | 修改 `DB_setting.json` 的 `db_path` 直连 |
 
-> QuantAll 只是计算引擎，数据库里有什么字段就能算什么。字段名经 `db_translate.json` 翻译层映射为中文。
+> ⚠️ **AI 行为规范**：修改 `DB_setting.json` 前告知用户当前数据库路径和将要切换的目标路径。
 
-### UpdateStock 工具表
+### 桌面快捷方式（可选，AI 主动询问）
+
+安装后 AI 应主动询问："是否需要创建桌面快捷方式？"创建 `scripts/run.bat`（后台启动，无控制台窗口），再为它创建桌面 `.lnk`。
+
+> ⚠️ **不要在桌面创建 .bat 文件**——Windows cmd 以 GBK 读取 .bat，AI 写入的 UTF-8 中文会乱码。正确做法：先创建 `scripts/run.bat`，再创建指向它的桌面 `.lnk`。
+
+---
+
+## 🚀 启动
+
+QuantAll 是独立的 HTTP 服务，**不依赖 UpdateStock 启动**。三种方式任选其一：
+
+| 方式 | 操作 | 适用场景 |
+|------|------|---------|
+| AI 调用 | 通过 UpdateStock MCP 的 `Start_QuantAll` 工具 | AI 场景，可自动检测端口 |
+| 双击 run.bat | 后台启动，无控制台窗口 | 手动场景最方便 |
+| 命令行 | `<skill-dir>/scripts/.venv/Scripts/python.exe Start_QuantAll.py` | 调试或自定义 |
+
+> ⚠️ **AI 行为规范**：启动服务前告知用户——QuantAll 将在本地 8686 端口启动 HTTP 服务，并可能弹出用户协议确认窗口。
+
+**用户协议**：首次启动弹协议窗口，点击确认即"激活"（永久同意），功能无差异。未确认前除 `ping` 外所有工具被阻止（合规要求）。
+
+**MCP 重连**：QuantAll 后于 AI 启动时，需断开重连 MCP 连接器（或重启 WorkBuddy）。首次连接需点击"信任"授权。
+
+---
+
+## 🔄 更新/升级
+
+> **核心规则**：技能包文件更新后，Python 库 `quantall` 也必须同步升级，否则新接口在旧库上会报错。
+
+```
+□ 1. 升级库：
+   <skill-dir>/scripts/.venv/Scripts/python.exe -m pip install --upgrade quantall -i https://pypi.tuna.tsinghua.edu.cn/simple
+
+□ 2. 验证版本：
+   <skill-dir>/scripts/.venv/Scripts/python.exe -c "import QuantAll; print(QuantAll.__version__)"
+   确认 >= requirements.txt 要求的版本
+
+□ 3. 重启 QuantAll 服务（先关旧进程再启动）
+
+□ 4. ⚠️ 提醒用户重连 MCP
+```
+
+- safe-delete 冲突时：先 `pip uninstall quantall`，再 `pip install quantall`
+- `pip install --upgrade` 是幂等的，不确定是否需要升级时直接执行
+- 版本检测：对比 `_meta.json` 的 version 与已安装库 `QuantAll.__version__`
+
+---
+
+## ⚠️ AI 操作用户电脑的行为规范
+
+本技能涉及多项用户电脑操作。AI 执行前**必须告知用户**将要做什么、产生什么影响：
+
+| 操作 | 告知内容 |
+|------|---------|
+| 创建 venv | 将在 `scripts/` 下创建虚拟环境（约 300MB 磁盘空间） |
+| pip install | 从清华源下载约 45 个包（含 PySide6 等大型包） |
+| 修改 mcp.json | 将添加 MCP 服务配置到 `~/.workbuddy/mcp.json` |
+| 启动服务 | 将在 localhost:8686 启动 HTTP 后台服务 |
+| 创建文件 | 可能创建 `DB_setting.json`、`run.bat`、桌面 `.lnk` 快捷方式 |
+| 修改数据库路径 | 将修改 `DB_setting.json` 的 `db_path`，影响 QuantAll 读取的数据 |
+
+> **原则**：不在用户不知情的情况下执行任何系统操作。涉及文件创建、配置修改、服务启动等操作前，先说明意图，获得用户同意后再执行。
+
+---
+
+## 工具总览
+
+安装并连接 MCP 后，AI 通过 `scripts/data/ai_prompts.toml` 自动获取每个工具的详细用法（参数、触发场景、代码模板、核心函数）。以下是概览：
 
 | 工具 | 用途 |
 |------|------|
 | `ping` | 健康检查 |
-| `Creat_DB` | 创建数据库 |
-| `Update_Stock_Data` | 全量更新（需 tushare 2000+） |
-| `Update_Stock_Data_easy` | 增量更新（需 tushare 200，免费） |
-| `get_stock` / `get_adj_stock` | 查询行情（非复权/前复权） |
-| `Start_QuantAll` | 启动 QuantAll |
-| `Set_QuantAll_DataBase` | 设置数据库路径和天数 |
+| `available_data` | 查看可用数据字段 |
+| `how_code` | 查看代码执行环境说明 |
+| `strategy_backtest` | 策略回测（收益/夏普/回撤/胜率） |
+| `factor_analysis` | 因子 IC 分析 |
+| `batch_factor_analysis` | 批量因子 IC 分析 |
+| `batch_factor_corr` | 因子间批量相关性计算 |
+| `save_factor_result` | 保存因子分析结果到数据库 |
+| `new_layer_from_code` | 创建可视化图层标记 |
+| `select_by_code` | 筛选股票（集合运算） |
+| `batch_select` | 批量筛选（多条件对比/交集/并集） |
+| `move_by_code` | 坐标平移映射 |
+| `weight_by_code` | 权重设置 |
+| `batch_weight` | 批量权重对比（多权重方案） |
+| `heat_map` | 热力图统计 |
+| `get_user_selection` | 获取用户 GUI 交互选中 |
+| `MCP_Close` | 关闭服务 ⚠️（仅不再需要时调用） |
+
+### AI 使用前必知
+
+- **先 ping 确认服务就绪**，未启动则引导用户启动
+- **先 available_data 确认字段**，不要假设字段名（数据库字段名经 `db_translate.json` 翻译层映射为中文）
+- **不支持并行调用**，所有工具串行执行（一个返回后再发下一个）
+- **代码必须向量化**：禁止 import / 循环 / lambda / axis=1，最后一行设 `out = ...`
+- **复权价格手动算**：`adj_close = d['close'] * d['adj_factor']`
+- **每股因子必须除以 close**（非复权价），比率类/增长率类不需要
+- **持仓矩阵必须用 `hold_until(buy, sell)`**，禁止手写逆序 cumsum
+- **内置函数**：`hold_until`/`entry_check`（持仓）、`time_at`/`time_between`/`time_in`（时间）、`row_rank`（截面排名）、`row_top_n`/`row_bottom_n`（截面 Top/Bottom N 筛选）
+- **detail 视图返回约 140 万字符**，AI 内部分析后只汇报结论，禁止直接展示
+
+> 详细参数说明、触发场景、代码模板、核心函数参考：`scripts/data/ai_prompts.toml`
+> 实战案例、模式对比、踩坑记录：`references/quantall_playbook.md`
 
 ---
-
-## Python Exec 环境规范
-
-所有需要 `code` 参数的工具共享相同的 exec 环境。
-
-| 变量 | 类型 | 说明 |
-|------|------|------|
-| `d` | dict[str, DataFrame] | key=字段名，value=面板数据（行=时间，列=股票） |
-| `col_attrs` | dict[str, Series] | 股票属性（行业、市值等） |
-| `np`, `pd` | module | numpy, pandas |
-
-**默认字段**（d 中）：`close`, `open`, `high`, `low`, `vol`, `amount`, `adj_factor`
-> 复权价格：`adj_close = d['close'] * d['adj_factor']`，high/low 同理
-
-**股票属性**（col_attrs 中）：`股票代码`, `股票名称`, `所属行业`, `所在省份`, `交易所`, `所属概念` 等
-
-**约束**：
-- **禁止**：import / for/while 循环 / df.apply() / lambda / 递归 / axis=1 行方向计算
-- **必须**：所有运算向量化，代码最后一行设 `out = ...`
-
----
-
-## QuantAll 工具总览
-
-| 工具 | 说明 | 核心输出 |
-|------|------|----------|
-| `ping` | 健康检查 | "pong" |
-| `available_data` | 查看可用字段 | 字段名列表 |
-| `strategy_backtest` | 策略回测 | 收益/夏普/回撤/胜率 |
-| `factor_analysis` | 单因子IC分析 | IC均值/IR/正占比/多空差 |
-| `batch_factor_analysis` | 批量因子IC分析 | list（每因子IC/IR） |
-| `save_factor_result` | 保存因子结果 | 保存到数据库 |
-| `new_layer_from_code` | 创建图层标记 | bool → 可视化短线 |
-| `select_by_code` | 筛选股票（集合运算） | bool → 选中集合 |
-| `move_by_code` | 坐标平移映射 | 数值 → 热力图 |
-| `weight_by_code` | 权重设置 | 数值 → 加权统计 |
-| `heat_map` | 热力图统计 | 矩阵统计 |
-| `get_user_selection` | 获取用户选中 | 股票代码列表 |
-| `MCP_Close` | 关闭服务 ⚠️ | 无 |
-
-> **关键机制**：不支持并行调用（串行执行）；select_by_code 只影响 GUI 图层不影响回测数据；每股因子必须除以 close。
-
----
-
-### strategy_backtest — 策略回测
-
-用代码生成持仓矩阵（bool DataFrame），自动计算绩效。
-
-| 参数 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `name` | string | 必填 | 策略名称 |
-| `code` | string | 必填 | `out = bool DataFrame`（True=持仓） |
-| `use_price` | enum | `close` | `close`/`next_open`（严格回测用 next_open） |
-| `view` | enum | `summary` | `summary`/`detail`/`segments`/`timeline` |
-| `offset_days` | int | `0` | 跳过头部 N 天（避开预热期） |
-| `open_commission` | float | `0.00025` | 买入手续费 |
-| `close_commission` | float | `0.00075` | 卖出手续费 |
-
-| view | 返回 | 后续分析 | 用途 |
-|------|------|----------|------|
-| `summary` | 聚合统计 | ✅ select/move/heat_map | **第一步必跑**，判断策略价值 |
-| `segments` | 聚合统计 | ✅ 因子分析 | 分析买入前因子对收益影响 |
-| `detail` | 逐股票指标 | ✅ | AI 内部分析 Top/Bottom（返回~140万字符，**禁止直接展示**） |
-| `timeline` | 每日序列 | ❌ 只读 | 观察时间分布 |
-
-> 持仓矩阵**必须用 `hold_until(buy, sell)`** 生成。
-
-```python
-DeferExecuteTool(toolName="mcp__全A解析__strategy_backtest", params={
-  "name": "双均线交叉",
-  "code": "adj_close = d['close'] * d['adj_factor']\nma5 = adj_close.rolling(5).mean()\nma20 = adj_close.rolling(20).mean()\nbuy = (ma5 > ma20) & (ma5.shift(1) <= ma20.shift(1))\nsell = (ma5 < ma20) & (ma5.shift(1) >= ma20.shift(1))\nout = hold_until(buy, sell)",
-  "use_price": "next_open", "offset_days": 20, "view": "summary"
-})
-```
-
-### factor_analysis — 因子分析
-
-评估因子与未来收益的 Spearman 秩相关（Rank IC）。标准流程：`summary → daily → scatter`。
-
-| 参数 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `name` | string | 必填 | 因子名称 |
-| `code` | string | 必填 | `out = 数值 DataFrame` |
-| `feature_days` | int | `1` | 评估未来第 N 天收益 |
-| `mode` | enum | `summary` | `summary`/`daily`/`scatter` |
-
-| mode | 返回 | 后续分析 | 用途 |
-|------|------|----------|------|
-| `summary` | IC均值/IR/正占比/多空差 | ✅ move/heat_map/select | **第一步**，判断因子有效性 |
-| `daily` | 每日IC时序 | ❌ 只读 | 看IC时序稳定性 |
-| `scatter` | 同summary聚合 | ✅ | 观察因子-收益关系随时间演变 |
-
-> |IC_IR| > 0.3 视为有效。单因子不需手动 `row_rank()`，复合因子需手动 rank 后组合。
-> **每股因子必须除以 close**：`out = d['每股收益'] / d['close']`（E/P比率），否则无预测力。比率类/增长率类不需要除。
-
-### batch_factor_analysis — 批量因子分析
-
-| 参数 | 说明 |
-|------|------|
-| `factor_dict` | dict[str,str]，因子名称→代码字典 |
-| `feature_days` | int，未来第N天收益 |
-
-返回 list，每个元素与 factor_analysis summary 结构一致。排名规则同 factor_analysis。
-
-### save_factor_result — 保存因子结果
-
-| 参数 | 说明 |
-|------|------|
-| `result` | factor_analysis 或 batch_factor_analysis 的返回值 |
-| `note` | 备注 |
-
----
-
-### 可视化分析管道
-
-`new_layer_from_code` 是视觉探索入口，标记 (股票, 日期) 散点后通过平移/权重/筛选/热力图深度分析。
-
-**管道**：`new_layer_from_code → move_by_code(x/y) → weight_by_code(可选) → select_by_code(可选) → heat_map`
-
-软件只维护**一个活动图层**，新的 `new_layer` 替换旧的。`strategy_backtest` 和 `factor_analysis(scatter)` 也会创建图层。
-
-#### new_layer_from_code
-
-| 参数 | 说明 |
-|------|------|
-| `name` | 图层名称 |
-| `code` | `out = bool DataFrame`（True 位置绘制短线） |
-
-> move/weight/select 代码中可用 `.shift(N)` 取标记日前数据，`.shift(-N)` 取标记日后数据（如未来收益）。
-
-#### move_by_code
-
-| 参数 | 默认值 | 说明 |
-|------|--------|------|
-| `code` | 必填 | `out = 数值 DataFrame`，映射到 X/Y 轴 |
-| `direction` | `y` | `x` 或 `y`（双向独立，同方向覆盖） |
-| `to_percentile` | `true` | 转排名值(0~1)消除量纲 |
-| `optimized_display` | `false` | 散点超10万时建议开启 |
-
-> 返回完整热力图数据（无需单独调 heat_map）。`to_percentile=false` 时分布不均是正常现象（金融数据天然偏态）。
-
-#### weight_by_code
-
-| 参数 | 默认值 | 说明 |
-|------|--------|------|
-| `code` | 必填 | `out = 数值 DataFrame` |
-| `to_percentile` | `true` | 转排名值 |
-
-新权重替换旧权重（不叠加），影响 heat_map 加权统计。不改变有效数量。
-
-#### select_by_code
-
-| 参数 | 说明 |
-|------|------|
-| `mode` | `A`(新选)/`AB`(∩)/`A+B`(∪)/`A-B`/`B-A`/`A+B-AB`(对称差) |
-| `code` | `out = bool DataFrame` |
-
-筛选后自动重新统计所有维度。select 不影响回测数据范围。
-
-#### heat_map
-
-| 参数 | 默认值 | 说明 |
-|------|--------|------|
-| `mode` | `auto` | `auto`(10等分)/`percent`(排名范围)/`value`(数值范围) |
-| `x_range`, `y_range` | — | 范围（percent/value 模式） |
-
-> matrix[i][j]: i=Y行, j=X列, origin=bottom-left。move/weight/select 返回中已含默认 10×10 矩阵，heat_map 用于自定义范围缩放。
-
-#### get_user_selection
-
-获取用户在 GUI 端框选的散点。返回：`primary_code`, `top_100`(前100只), `select_count`, `total_count`。
-
-> GUI 交互：右键拖拽方向决定操作——红=重选、绿=清空、紫=加、青=减。选中≤20个绘制K线图，>20个绘制热力统计图。
-
----
-
-## 核心函数
-
-| 函数 | 说明 |
-|------|------|
-| `hold_until(buy, sell)` | 生成持仓矩阵（回测必须用），sell 可传 list 自动 OR 合并 |
-| `entry_check(window, conditions, mode)` | 买入窗口条件检测，mode: keep/discard/left/right/start/end/next |
-| `row_rank(df, split=[])` | 横截面排名→百分位(0~1)，split 可分组排名 |
-| `get_time()` | 返回时间整数 |
-| `time_at(rq)` | 匹配时间（负数=倒数第N天） |
-| `time_between(srq, erq)` | 匹配时间区间（左闭右开） |
-| `time_in(rqs)` | 匹配多个指定时间 |
-
----
-
-## 策略代码模板
-
-### 双均线交叉
-
-```python
-adj_close = d['close'] * d['adj_factor']
-ma5 = adj_close.rolling(5).mean()
-ma20 = adj_close.rolling(20).mean()
-buy = (ma5 > ma20) & (ma5.shift(1) <= ma20.shift(1))
-sell = (ma5 < ma20) & (ma5.shift(1) >= ma20.shift(1))
-out = hold_until(buy, sell)
-```
-
-### 市值+动量复合因子
-
-```python
-adj_close = d['close'] * d['adj_factor']
-momentum = adj_close.pct_change(20)
-m_rank = row_rank(momentum)
-size_rank = row_rank(d['总市值'])
-out = 0.7 * m_rank + 0.3 * (1 - size_rank)
-```
-
-> 更多模板（RSI、放量突破、KDJ等）参见 `references/quantall_playbook.md`。
-
----
-
-## 典型工作流程
-
-**回测**：ping → available_data → strategy_backtest(summary) → 深挖 detail/segments
-**因子分析**：available_data → factor_analysis(summary) → daily/scatter → batch → save
-**可视化探索**：new_layer → move(x/y) → weight(可选) → select(可选) → heat_map
-
-> **AI 行为底线**：先 ping 确认服务 → 先 available_data 确认字段 → 代码向量化 → 先 summary 后 detail → 客观呈现
-> **实战经验文档**：`references/quantall_playbook.md` 含详细模式、代码模板、踩坑记录。复杂任务前建议先读。
-
----
-
-## 注意事项
-
-- 持仓生成必须用 `hold_until`，禁止手写逆序 cumsum
-- 穿越信号：上穿 `(val > t) & (val.shift(1) <= t)`，两边都 shift
-- 复权价格必须手动算：`adj_close = d['close'] * d['adj_factor']`
-- 每股因子必须除以 close（非复权价），比率类/增长率类不需要
-- 禁止 axis=1（行方向计算），各股票时间不对齐
-- 严格回测推荐 `use_price="next_open"` + `offset_days`
-- 手续费默认买入万2.5、卖出万7.5（含印花税）
-- `row_rank` 返回百分位值(0~1)
-- MCP_Close 仅明确不再需要时调用
-- 不支持并行工具调用，所有调用串行
 
 ## 版本历史
 
-- **v1.0** — 首版发布，13个工具，配套 playbook 实战手册。PyPI 在线安装，包内置 Test.duckdb。
-- **v1.0.1** — 新增「技能更新/升级流程」：版本变更时必须 `pip install --upgrade quantall`。`requirements.txt` 更新为 `>=1.0.1`。SKILL.md 精简至 500 行以内，详细用法移至 playbook。
+- **v1.0** — 首版发布。13 个工具，配套 ai_prompts.toml 和 playbook 实战手册。PyPI 在线安装。
+- **v1.0.1** — 新增技能升级流程；requirements.txt 更新为 >=1.0.1；SKILL.md 精简至 500 行以内。
+- **v1.0.2** — 优化 clawhub 审查问题：触发条件收窄（仅明确量化需求时触发）、能力声明透明化（venv/pip/mcp.json/HTTP 服务全部显式声明）、新增 AI 操作用户电脑的行为规范表、详细工具用法指向 ai_prompts.toml 不在 SKILL.md 展开。新增批量分析工具 `batch_weight`/`batch_select`（对应 `weight_by_code`/`select_by_code` 的批量版本）。新增 `batch_factor_corr`（因子间批量相关性计算，支持自定义基准因子）。新增 `how_code`（代码执行环境说明，帮助 AI 快速上手）。新增 exec 内置函数 `row_top_n(df,n)`/`row_bottom_n(df,n)`（截面 Top/Bottom N 筛选）。热力图/直方图统计新增 `summary` 评估参数（分布均匀度/边缘突发等）。`batch_weight` 新增 `view` 参数（summary=评估参数/heatmap=完整矩阵）及"权重未改变"提示。`batch_select` mode 重命名为描述性名称（independent_summary/independent_heatmap/intersect/union）。修复批量因子分析执行异常及 batch_select intersect/union/independent 模式 bug。requirements.txt 固定版本号。

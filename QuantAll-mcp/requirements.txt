@@ -1,2 +1,2 @@
-quantall==1.0.4
+quantall==1.0.8
 
